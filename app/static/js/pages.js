@@ -293,7 +293,23 @@ function initAdmin() {
   loadAll().catch((e) => msg("#msg", e.message, "err"));
 }
 
+/* ---------- settings ---------- */
+function initSettings() {
+  const radios = $$('input[name="theme"]');
+  radios.forEach((r) => { r.checked = r.value === BCTheme.get(); r.onchange = () => BCTheme.set(r.value); });
+  $("#pw-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    if (f.new !== f.again) return msg("#msg", "The two new passwords are not the same.", "err");
+    try {
+      await post("/api/me/password", { current: f.current, new: f.new });
+      e.target.reset();
+      msg("#msg", "Password changed.", "ok");
+    } catch (err) { msg("#msg", err.message, "err"); }
+  };
+}
+
 document.addEventListener("DOMContentLoaded", () => {
-  const init = { dashboard: initDashboard, prediction: initPrediction, insights: initInsights, analytics: initAnalytics, retention: initRetention, data: initData, admin: initAdmin }[document.body.dataset.page];
+  const init = { dashboard: initDashboard, prediction: initPrediction, insights: initInsights, analytics: initAnalytics, retention: initRetention, data: initData, admin: initAdmin, settings: initSettings }[document.body.dataset.page];
   if (init) Promise.resolve(init()).catch((e) => msg("#msg", e.message, "err"));
 });
