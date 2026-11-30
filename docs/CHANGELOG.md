@@ -11,6 +11,7 @@ All notable changes. Newest at the top. Based on [Keep a Changelog](https://keep
 - ML core (`app/ml.py`): cleaning, feature engineering, Logistic Regression + LightGBM with SMOTE and 5-fold CV, KS/AUC metrics.
 - Single-customer and batch (CSV) scoring with downloadable results.
 - pytest tests (synthetic data) and ADR 0002 (Flask instead of Streamlit).
+- Light and dark theme: all colours are CSS variables, a top-bar button switches theme, the choice is remembered in the browser and charts restyle live (`static/js/theme.js`).
 
 ### Added (data)
 - `data/Bank Customer Churn Prediction.csv`: 8,000-customer stratified sample (seed 42) of the public Churn_Modelling dataset; surnames and row numbers removed, columns renamed to the app's schema. The Data page's "Load sample data" button uses it.
