@@ -3,6 +3,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const TIER_COLOR = { Low: "#22c58b", Medium: "#f6b93b", High: "#ef5b5b" };
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const csrf = () => $('meta[name="csrf-token"]').content;
 
 async function api(url, opts = {}) {
@@ -42,7 +43,19 @@ function table(cols, rows) {
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
 
-/* ---------- charts (Plotly, dark theme) ---------- */
+/* ---------- charts (Plotly): colours come from the CSS variables of the active theme ---------- */
+const drawnPlots = new Set();
+const chartTheme = () => ({
+  font: { color: cssVar("--plot-text") },
+  legend: { font: { color: cssVar("--plot-text") } },
+  "xaxis.gridcolor": cssVar("--plot-grid"), "xaxis.zerolinecolor": cssVar("--plot-grid"), "xaxis.linecolor": cssVar("--plot-line"),
+  "yaxis.gridcolor": cssVar("--plot-grid"), "yaxis.zerolinecolor": cssVar("--plot-grid"), "yaxis.linecolor": cssVar("--plot-line"),
+});
+/* switching theme restyles charts that are already on the page */
+document.addEventListener("themechange", () => {
+  if (window.Plotly) drawnPlots.forEach((id) => { if (document.getElementById(id)) Plotly.relayout(id, chartTheme()); });
+});
+
 function plot(id, data, layout = {}, config = {}) {
   const el = document.getElementById(id);
   if (!window.Plotly) {
@@ -51,22 +64,23 @@ function plot(id, data, layout = {}, config = {}) {
   }
   const base = {
     paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-    font: { color: "#aebbd6", family: "Segoe UI, system-ui, sans-serif", size: 12 },
+    font: { color: cssVar("--plot-text"), family: "Segoe UI, system-ui, sans-serif", size: 12 },
     margin: { t: 10, r: 10, b: 40, l: 45 },
-    xaxis: { gridcolor: "#14264b", zerolinecolor: "#14264b", linecolor: "#243b6b" },
-    yaxis: { gridcolor: "#14264b", zerolinecolor: "#14264b", linecolor: "#243b6b" },
-    legend: { orientation: "h", font: { color: "#aebbd6" } },
+    xaxis: { gridcolor: cssVar("--plot-grid"), zerolinecolor: cssVar("--plot-grid"), linecolor: cssVar("--plot-line") },
+    yaxis: { gridcolor: cssVar("--plot-grid"), zerolinecolor: cssVar("--plot-grid"), linecolor: cssVar("--plot-line") },
+    legend: { orientation: "h", font: { color: cssVar("--plot-text") } },
   };
   const merged = { ...base, ...layout,
     xaxis: { ...base.xaxis, ...(layout.xaxis || {}) }, yaxis: { ...base.yaxis, ...(layout.yaxis || {}) } };
   Plotly.newPlot(id, data, merged, { responsive: true, displayModeBar: false, ...config });
+  drawnPlots.add(id);
 }
 
 /* ---------- prediction result panel (dashboard, prediction page, customer drawer) ---------- */
 function ringSvg(value, color) {
   const c = 2 * Math.PI * 40;
   return `<div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="40" fill="none" stroke="#1d2f57" stroke-width="9"/>
+    <circle cx="50" cy="50" r="40" fill="none" style="stroke:var(--track)" stroke-width="9"/>
     <circle cx="50" cy="50" r="40" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round"
       stroke-dasharray="${(c * value) / 100} ${c}"/></svg><b>${Math.round(value)}%</b></div>`;
 }
@@ -110,5 +124,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const btn = $("#user-btn"), menu = $("#user-menu");
   btn.onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); };
   document.addEventListener("click", () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); });
+  $("#theme-btn").onclick = () => BCTheme.toggle();
   refreshStatus();
 });

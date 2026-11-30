@@ -37,7 +37,7 @@ function donut(tiers) {
     const len = (tiers[t] / total) * c, arc = `<circle cx="90" cy="90" r="${r}" fill="none" stroke="${TIER_COLOR[t]}" stroke-width="22"
       stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-offset}"/>`;
     offset += len; return arc;
-  }).join("") : `<circle cx="90" cy="90" r="${r}" fill="none" stroke="#1d2f57" stroke-width="22"/>`;
+  }).join("") : `<circle cx="90" cy="90" r="${r}" fill="none" style="stroke:var(--track)" stroke-width="22"/>`;
   const legend = order.map((t) => `<div class="item"><span class="sw" style="background:${TIER_COLOR[t]}"></span><span>${t} Risk</span>
     <b>${total ? ((tiers[t] / total) * 100).toFixed(1) : "0.0"}%</b><small>${fmt(tiers[t])}</small></div>`).join("");
   $("#donut").innerHTML = `<div class="donut"><svg viewBox="0 0 180 180" role="img" aria-label="Customers by risk level">${arcs}</svg>
@@ -70,7 +70,7 @@ async function initDashboard() {
     const s = d.segment;
     $("#seg-sub").textContent = `${s.title}: customers (bars) and share who left (line)`;
     plot("chart-trend", [
-      { type: "bar", x: s.labels, y: s.customers, name: "Customers", marker: { color: "#4553d8" }, hovertemplate: "%{y:,} customers<extra></extra>" },
+      { type: "bar", x: s.labels, y: s.customers, name: "Customers", marker: { color: cssVar("--plot-bar") }, hovertemplate: "%{y:,} customers<extra></extra>" },
       { type: "scatter", mode: "lines+markers", x: s.labels, y: s.churn_rate, name: "Churn rate", yaxis: "y2", line: { color: "#5b9dff", width: 3 }, marker: { size: 9 }, hovertemplate: "%{y}% left<extra></extra>" },
     ], { xaxis: { type: "category" }, yaxis: { rangemode: "tozero", title: { text: "Customers" } },
          yaxis2: { overlaying: "y", side: "right", showgrid: false, rangemode: "tozero", ticksuffix: "%", title: { text: "Churn rate" } },
@@ -170,12 +170,12 @@ async function initAnalytics() {
       $("#an-sub").textContent = `Active model: ${m.best_model} (highest AUC). Trained ${m.trained_at} UTC on ${fmt(m.train_rows)} customers, tested on ${fmt(m.test_rows)} unseen ones.`;
       const colors = { lr: "#5b8cff", lgbm: "#ef6a6a" };
       const traces = keys.map((k) => ({ x: m.metrics[k].roc.fpr, y: m.metrics[k].roc.tpr, mode: "lines", name: `${m.labels[k]} (AUC ${m.metrics[k].auc.toFixed(3)})`, line: { color: colors[k], width: 2 } }));
-      traces.push({ x: [0, 1], y: [0, 1], mode: "lines", name: "Random", line: { dash: "dash", color: "#5f7399" } });
+      traces.push({ x: [0, 1], y: [0, 1], mode: "lines", name: "Random", line: { dash: "dash", color: cssVar("--faint") } });
       plot("chart-roc", traces, { xaxis: { title: "False positive rate" }, yaxis: { title: "True positive rate" }, legend: { orientation: "h", y: -0.25 }, margin: { t: 10, r: 10, b: 60, l: 55 } });
       $("#cm-wrap").innerHTML = keys.map((k) => `<div id="cm-${k}" style="height:260px"></div>`).join("");
       keys.forEach((k) => { const z = m.metrics[k].confusion_matrix;
-        plot(`cm-${k}`, [{ type: "heatmap", z, x: ["Stay", "Leave"], y: ["Stay", "Leave"], colorscale: [[0, "#10224a"], [1, "#2f6bff"]], showscale: false, text: z.map((r) => r.map(String)), texttemplate: "%{text}" }],
-          { title: { text: m.labels[k], font: { size: 13, color: "#eaf0fb" } }, xaxis: { title: "Predicted" }, yaxis: { title: "Actual", autorange: "reversed" }, margin: { t: 36, l: 60, b: 50, r: 10 } }); });
+        plot(`cm-${k}`, [{ type: "heatmap", z, x: ["Stay", "Leave"], y: ["Stay", "Leave"], colorscale: [[0, "rgba(91, 140, 255, .12)"], [1, "#2f6bff"]], showscale: false, text: z.map((r) => r.map(String)), texttemplate: "%{text}" }],
+          { title: { text: m.labels[k], font: { size: 13 } }, xaxis: { title: "Predicted" }, yaxis: { title: "Actual", autorange: "reversed" }, margin: { t: 36, l: 60, b: 50, r: 10 } }); });
     } else $("#cmp-table").innerHTML = '<div class="empty">Metrics are saved when a model is trained.</div>';
     reasons(m.importance, "#importance");
   }
