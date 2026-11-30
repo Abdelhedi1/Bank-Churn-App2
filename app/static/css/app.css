@@ -220,6 +220,13 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .notice { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line-2); background: var(--panel); border-radius: 10px; padding: 12px 16px; color: #c8d5ee; }
 .notice .icon { color: var(--blue-2); margin-top: 2px; }
 
+/* ---------- role banner ---------- */
+.role-banner { display: flex; gap: 18px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--blue-2); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; }
+.role-banner small { display: block; color: var(--muted); }
+.role-banner b { font-size: 15px; }
+.role-banner p { color: var(--text); }
+.role-banner .muted { color: var(--muted); }
+
 /* ---------- login ---------- */
 .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .login { width: min(400px, 100%); }

@@ -23,16 +23,11 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import db
+from . import db, roles
 
 bp = Blueprint("auth", __name__)
 
-ROLES = {
-    "rm": "Relationship manager",
-    "retention_manager": "Retention manager",
-    "admin": "Administrator",
-    "executive": "Executive",
-}
+ROLES = roles.labels()  # role key -> display name (the permissions live in app/roles.py)
 
 # Demo accounts. One relationship manager per branch (branch = customer country).
 DEMO_USERS = [
@@ -133,6 +128,11 @@ def check_csrf():
         return render_template("forbidden.html", page="forbidden",
                                message="Security token expired. Reload the page and try again."), 400
     return None
+
+
+def require_perm(permission: str):
+    """Like `require`, but by permission: the roles allowed come from app/roles.py."""
+    return require(*roles.roles_for(permission))
 
 
 def load_user() -> None:

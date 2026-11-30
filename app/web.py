@@ -1,23 +1,20 @@
 """HTML pages (design component C1: Dashboard & Reporting Web App)."""
 from flask import Blueprint, g, render_template
 
-from . import db
-from .auth import require
+from . import db, roles
+from .auth import require_perm
 
 bp = Blueprint("web", __name__)
 
-ALL = ("rm", "retention_manager", "admin", "executive")
-STAFF = ("rm", "retention_manager", "admin")
-
-# key, label, endpoint, roles allowed
+# key, label, endpoint, permission needed (see app/roles.py)
 NAV = [
-    ("dashboard", "Dashboard", "web.dashboard", ALL),
-    ("prediction", "Customer Prediction", "web.prediction", ALL),
-    ("insights", "Customer Insights", "web.insights", STAFF),
-    ("analytics", "Churn Analytics", "web.analytics", ALL),
-    ("retention", "Retention Strategies", "web.retention", STAFF),
-    ("data", "Data & Upload", "web.data", ("admin",)),
-    ("admin", "Administration", "web.admin", ("admin",)),
+    ("dashboard", "Dashboard", "web.dashboard", "view_dashboard"),
+    ("prediction", "Customer Prediction", "web.prediction", "predict_single"),
+    ("insights", "Customer Insights", "web.insights", "view_customers"),
+    ("analytics", "Churn Analytics", "web.analytics", "view_analytics"),
+    ("retention", "Retention Strategies", "web.retention", "manage_retention"),
+    ("data", "Data & Upload", "web.data", "manage_data"),
+    ("admin", "Administration", "web.admin", "manage_users"),
 ]
 
 
@@ -27,52 +24,53 @@ def shell():
     if not user:
         return {"nav": [], "unread_alerts": 0}
     conn = db.get_db()
-    if user["role"] == "rm":
-        n = conn.execute("SELECT COUNT(*) FROM alerts WHERE status='new' AND rm_id=?", (user["id"],)).fetchone()[0]
-    elif user["role"] in ("retention_manager", "admin"):
-        n = conn.execute("SELECT COUNT(*) FROM alerts WHERE status='new'").fetchone()[0]
-    else:
+    if not roles.can(user["role"], "manage_retention"):
         n = 0
-    return {"nav": [x for x in NAV if user["role"] in x[3]], "unread_alerts": n}
+    elif user["role"] == "rm":  # a relationship manager only sees alerts of their own customers
+        n = conn.execute("SELECT COUNT(*) FROM alerts WHERE status='new' AND rm_id=?", (user["id"],)).fetchone()[0]
+    else:
+        n = conn.execute("SELECT COUNT(*) FROM alerts WHERE status='new'").fetchone()[0]
+    return {"nav": [x for x in NAV if roles.can(user["role"], x[3])], "unread_alerts": n,
+            "role_info": roles.ROLES.get(user["role"]), "can": lambda perm: roles.can(user["role"], perm)}
 
 
 @bp.get("/")
-@require()
+@require_perm("view_dashboard")
 def dashboard():
     return render_template("dashboard.html", page="dashboard")
 
 
 @bp.get("/prediction")
-@require()
+@require_perm("predict_single")
 def prediction():
     return render_template("prediction.html", page="prediction")
 
 
 @bp.get("/insights")
-@require(*STAFF)
+@require_perm("view_customers")
 def insights():
     return render_template("insights.html", page="insights")
 
 
 @bp.get("/analytics")
-@require()
+@require_perm("view_analytics")
 def analytics():
     return render_template("analytics.html", page="analytics")
 
 
 @bp.get("/retention")
-@require(*STAFF)
+@require_perm("manage_retention")
 def retention():
     return render_template("retention.html", page="retention")
 
 
 @bp.get("/data")
-@require("admin")
+@require_perm("manage_data")
 def data():
     return render_template("data.html", page="data")
 
 
 @bp.get("/admin")
-@require("admin")
+@require_perm("manage_users")
 def admin():
     return render_template("admin.html", page="admin")
