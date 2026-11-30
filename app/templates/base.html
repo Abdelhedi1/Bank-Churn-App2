@@ -49,6 +49,7 @@
           <svg class="icon sm"><use href="#i-chevron"/></svg>
         </button>
         <div class="menu" id="user-menu" hidden>
+          <a class="menu-link" href="{{ url_for('web.settings') }}"><svg class="icon sm"><use href="#i-settings"/></svg>Settings</a>
           <form method="post" action="{{ url_for('auth.logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit"><svg class="icon sm"><use href="#i-logout"/></svg>Sign out</button>

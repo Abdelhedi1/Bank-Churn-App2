@@ -15,6 +15,7 @@ NAV = [
     ("retention", "Retention Strategies", "web.retention", "manage_retention"),
     ("data", "Data & Upload", "web.data", "manage_data"),
     ("admin", "Administration", "web.admin", "manage_users"),
+    ("settings", "Settings", "web.settings", "manage_own_settings"),
 ]
 
 
@@ -74,3 +75,10 @@ def data():
 @require_perm("manage_users")
 def admin():
     return render_template("admin.html", page="admin")
+
+
+@bp.get("/settings")
+@require_perm("manage_own_settings")
+def settings():
+    return render_template("settings.html", page="settings", role_order=roles.ROLE_ORDER,
+                           roles=roles.ROLES, matrix=roles.matrix())
