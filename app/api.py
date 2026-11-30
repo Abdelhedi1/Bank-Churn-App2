@@ -1,8 +1,8 @@
 """JSON API behind the dashboard (design components C3 Insights API, C5 Retention Actions & Export,
 plus the admin endpoints for ingestion, model training and scoring).
 
-Every route is wrapped by `require(...)`; customer-level reads are audit-logged (REQ-14) and show
-masked references only (REQ-15). Relationship managers only ever see their own customers.
+Every route is wrapped by `require_perm(...)` (permissions are defined in app/roles.py).
+Customer-level reads are audit-logged (REQ-14) and show masked references only (REQ-15). Relationship managers only ever see their own customers.
 """
 from __future__ import annotations
 
@@ -17,11 +17,10 @@ from werkzeug.security import generate_password_hash
 
 from . import db, ingest, ml, reports, scoring
 from .advice import risk_tier, suggest_actions
-from .auth import ROLES, audit, audit_many, require, scope_sql
+from .auth import ROLES, audit, audit_many, require_perm, scope_sql
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
-STAFF = ("rm", "retention_manager", "admin")
 TIERS = ("Low", "Medium", "High")
 ACTION_TYPES = ("Phone call", "Email", "Offer proposed", "Meeting", "Other")
 SEGMENTS = {
@@ -59,7 +58,7 @@ def _model_or_409():
 
 # ---------------------------------------------------------------- status
 @bp.get("/status")
-@require()
+@require_perm("view_dashboard")
 def status():
     conn, mgr = db.get_db(), _manager()
     scope, params = scope_sql(g.user)
@@ -76,7 +75,7 @@ def status():
 
 # ------------------------------------------------------------- dashboard
 @bp.get("/dashboard")
-@require()
+@require_perm("view_dashboard")
 def dashboard():
     conn, mgr = db.get_db(), _manager()
     scope, params = scope_sql(g.user)
@@ -153,14 +152,14 @@ def _parse_customer(model, data: dict) -> dict:
 
 
 @bp.get("/schema")
-@require()
+@require_perm("predict_single")
 def schema():
     model = _manager().model
     return jsonify({"columns": model.input_columns if model else ml.INPUT_COLUMNS})
 
 
 @bp.post("/predict")
-@require()
+@require_perm("predict_single")
 def predict_one():
     model, err = _model_or_409()
     if err:
@@ -179,7 +178,7 @@ def predict_one():
 
 
 @bp.post("/predict/batch")
-@require(*STAFF)
+@require_perm("batch_predict")
 def predict_batch():
     model, err = _model_or_409()
     if err:
@@ -211,7 +210,7 @@ def predict_batch():
 
 
 @bp.get("/predict/batch/download")
-@require(*STAFF)
+@require_perm("batch_predict")
 def download_batch():
     out = current_app.extensions.get("last_batch", {}).get(g.user["id"])
     if out is None:
@@ -239,7 +238,7 @@ def _customer_filters(args) -> tuple[str, list]:
 
 
 @bp.get("/customers")
-@require(*STAFF)
+@require_perm("view_customers")
 def customers():
     conn = db.get_db()
     job_id = scoring.latest_job_id(conn)
@@ -270,7 +269,7 @@ def customers():
 
 
 @bp.get("/customers/<int:cid>")
-@require(*STAFF)
+@require_perm("view_customers")
 def customer_detail(cid: int):
     conn = db.get_db()
     scope, sp = scope_sql(g.user)
@@ -305,7 +304,7 @@ def _visible_customer(conn, cid: int):
 
 
 @bp.get("/retention/actions")
-@require(*STAFF)
+@require_perm("manage_retention")
 def list_actions():
     scope, sp = scope_sql(g.user)
     rows = db.get_db().execute(
@@ -317,7 +316,7 @@ def list_actions():
 
 
 @bp.post("/retention/actions")
-@require(*STAFF)
+@require_perm("manage_retention")
 def add_action():
     data = request.get_json(silent=True) or {}
     conn = db.get_db()
@@ -338,7 +337,7 @@ def add_action():
 
 
 @bp.patch("/retention/actions/<int:action_id>")
-@require(*STAFF)
+@require_perm("manage_retention")
 def update_action(action_id: int):
     status = (request.get_json(silent=True) or {}).get("status")
     if status not in ("planned", "done"):
@@ -355,7 +354,7 @@ def update_action(action_id: int):
 
 # --------------------------------------------------------------- alerts
 @bp.get("/alerts")
-@require(*STAFF)
+@require_perm("manage_retention")
 def list_alerts():
     where, params = ("a.rm_id = ?", [g.user["id"]]) if g.user["role"] == "rm" else ("1 = 1", [])
     if request.args.get("status") in ("new", "acknowledged"):
@@ -371,7 +370,7 @@ def list_alerts():
 
 
 @bp.post("/alerts/<int:alert_id>/ack")
-@require(*STAFF)
+@require_perm("manage_retention")
 def ack_alert(alert_id: int):
     conn = db.get_db()
     row = conn.execute("SELECT rm_id, customer_id FROM alerts WHERE id = ?", (alert_id,)).fetchone()
@@ -385,7 +384,7 @@ def ack_alert(alert_id: int):
 
 # --------------------------------------------------------------- export
 @bp.get("/export/high-risk.csv")
-@require("retention_manager", "admin")
+@require_perm("export_high_risk")
 def export_segment():
     """Hand-off file for the marketing campaign tool (REQ-09)."""
     conn = db.get_db()
@@ -415,7 +414,7 @@ def export_segment():
 
 # -------------------------------------------------------------- reports
 @bp.get("/reports/monthly")
-@require("retention_manager", "admin", "executive")
+@require_perm("view_reports")
 def monthly():
     month = request.args.get("month") or datetime.now(UTC).strftime("%Y-%m")
     try:
@@ -426,7 +425,7 @@ def monthly():
 
 
 @bp.get("/reports/monthly.csv")
-@require("retention_manager", "admin", "executive")
+@require_perm("view_reports")
 def monthly_csv():
     month = request.args.get("month") or datetime.now(UTC).strftime("%Y-%m")
     try:
@@ -444,7 +443,7 @@ def monthly_csv():
 
 # ---------------------------------------------------------------- model
 @bp.get("/model")
-@require()
+@require_perm("view_analytics")
 def model_info():
     mgr = _manager()
     meta = mgr.model.meta if mgr.model else {}
@@ -460,7 +459,7 @@ def model_info():
 
 # --------------------------------------------------- data / training (admin)
 @bp.post("/data/upload")
-@require("admin")
+@require_perm("manage_data")
 def upload():
     f = request.files.get("file")
     if not f or not f.filename.lower().endswith(".csv"):
@@ -476,7 +475,7 @@ def upload():
 
 
 @bp.post("/data/sample")
-@require("admin")
+@require_perm("manage_data")
 def sample():
     path = current_app.config["DATA_DIR"] / current_app.config["SAMPLE_FILE"]
     if not path.exists():
@@ -487,7 +486,7 @@ def sample():
 
 
 @bp.get("/data/summary")
-@require("admin")
+@require_perm("manage_data")
 def summary():
     conn = db.get_db()
     df = pd.read_sql("SELECT customer_ref, credit_score, country, gender, age, tenure, balance, products_number, "
@@ -512,7 +511,7 @@ def summary():
 
 
 @bp.post("/features")
-@require("admin")
+@require_perm("manage_data")
 def build_features():
     frame, _ids = ingest.load_model_frame(db.get_db(), "churn IS NOT NULL")
     if len(frame) < 100 or frame["churn"].nunique() < 2:
@@ -523,7 +522,7 @@ def build_features():
 
 
 @bp.post("/train")
-@require("admin")
+@require_perm("manage_data")
 def train():
     mgr = _manager()
     if mgr.prepared is None:
@@ -549,7 +548,7 @@ def train():
 
 # ---------------------------------------------------------------- admin
 @bp.post("/admin/score")
-@require("admin")
+@require_perm("run_scoring")
 def run_scoring():
     try:
         result = scoring.run_batch(current_app.config["DB_PATH"], _manager(), trigger="manual")
@@ -560,20 +559,20 @@ def run_scoring():
 
 
 @bp.get("/admin/jobs")
-@require("admin")
+@require_perm("run_scoring")
 def jobs():
     rows = db.get_db().execute("SELECT * FROM scoring_jobs ORDER BY id DESC LIMIT 20").fetchall()
     return jsonify({"items": [dict(r) for r in rows]})
 
 
 @bp.get("/admin/settings")
-@require("admin")
+@require_perm("configure_system")
 def get_settings():
     return jsonify({"alert_threshold": float(db.get_setting(db.get_db(), "alert_threshold"))})
 
 
 @bp.post("/admin/settings")
-@require("admin")
+@require_perm("configure_system")
 def save_settings():
     try:
         value = float((request.get_json(silent=True) or {}).get("alert_threshold"))
@@ -587,14 +586,14 @@ def save_settings():
 
 
 @bp.get("/admin/users")
-@require("admin")
+@require_perm("manage_users")
 def list_users():
     rows = db.get_db().execute("SELECT id, username, name, role, branch, active FROM users ORDER BY id").fetchall()
     return jsonify({"items": [dict(r) for r in rows], "roles": ROLES})
 
 
 @bp.post("/admin/users")
-@require("admin")
+@require_perm("manage_users")
 def create_user():
     d = request.get_json(silent=True) or {}
     username, name, role = str(d.get("username", "")).strip(), str(d.get("name", "")).strip(), d.get("role")
@@ -619,7 +618,7 @@ def create_user():
 
 
 @bp.post("/admin/users/<int:uid>/active")
-@require("admin")
+@require_perm("manage_users")
 def set_user_active(uid: int):
     if uid == g.user["id"]:
         return _err("You cannot deactivate your own account.")
@@ -633,7 +632,7 @@ def set_user_active(uid: int):
 
 
 @bp.get("/admin/audit")
-@require("admin")
+@require_perm("view_audit")
 def audit_log():
     where, params = ["1 = 1"], []
     if request.args.get("action"):

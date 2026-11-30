@@ -1,0 +1,5 @@
+{# Who you are in the system: shown at the top of the dashboard. Text comes from app/roles.py. #}
+<section class="role-banner" aria-label="Your role">
+  <div><small>Signed in as</small><b>{{ role_info.label }}</b></div>
+  <p>{{ role_info.summary }}<br><span class="muted">Data you can see: {{ role_info.scope }}{% if user['branch'] %} ({{ user['branch'] }}){% endif %}</span></p>
+</section>

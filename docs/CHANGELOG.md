@@ -5,6 +5,7 @@ All notable changes. Newest at the top. Based on [Keep a Changelog](https://keep
 ## [Unreleased]
 
 ### Added
+- Clear separation of the four actors: `app/roles.py` is the single table of who can do what (13 permissions); routes use `require_perm`, the menu and the dashboard role banner follow it. `docs/roles-and-permissions.md` and `tests/test_roles.py` keep docs and code aligned.
 - Initial project scaffold from the CS 488 starter template.
 - Flask web app: Home, Data, Features, Training and Prediction pages with a JSON API.
 - ML core (`app/ml.py`): cleaning, feature engineering, Logistic Regression + LightGBM with SMOTE and 5-fold CV, KS/AUC metrics.
