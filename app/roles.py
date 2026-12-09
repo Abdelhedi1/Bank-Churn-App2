@@ -14,6 +14,7 @@ PERMISSIONS = {
     "view_dashboard": "See the portfolio dashboard and model status",
     "predict_single": "Score one customer by typing values into the form",
     "view_analytics": "See churn analytics charts and model quality",
+    "manage_own_settings": "Change your own theme and password",
     "view_customers": "Browse customers and open a customer's risk factors",
     "batch_predict": "Score a CSV file of customers and download the result",
     "manage_retention": "See alerts and log retention actions (nothing is sent to customers)",
@@ -35,7 +36,7 @@ class Role:
     permissions: frozenset[str]
 
 
-_EVERYONE = {"view_dashboard", "predict_single", "view_analytics"}
+_EVERYONE = {"view_dashboard", "predict_single", "view_analytics", "manage_own_settings"}
 
 ROLES: dict[str, Role] = {
     "rm": Role(

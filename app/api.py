@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 import pandas as pd
 from flask import Blueprint, Response, current_app, g, jsonify, request
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db, ingest, ml, reports, scoring
 from .advice import risk_tier, suggest_actions
@@ -647,3 +647,24 @@ def audit_log():
         "id": r["id"], "ts": r["ts"], "user": r["username"], "role": r["role"], "action": r["action"],
         "customer": db.mask_ref(r["customer_ref"]) if r["customer_ref"] else None, "detail": r["detail"]}
         for r in rows]})
+
+
+# ---------------------------------------------------------------- own account
+@bp.post("/me/password")
+@require_perm("manage_own_settings")
+def change_own_password():
+    d = request.get_json(silent=True) or {}
+    current, new = str(d.get("current", "")), str(d.get("new", ""))
+    conn = db.get_db()
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (g.user["id"],)).fetchone()
+    if not check_password_hash(row["password_hash"], current):
+        audit("password_change_failed", detail="wrong current password")
+        return _err("Your current password is not correct.", 403)
+    if len(new) < 10:
+        return _err("The new password must have at least 10 characters.")
+    if new == current:
+        return _err("Choose a password different from the current one.")
+    conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (generate_password_hash(new), g.user["id"]))
+    conn.commit()
+    audit("password_change")
+    return jsonify({"ok": True})

@@ -18,6 +18,7 @@ The system has four actors. What each may do is defined in one place, `app/roles
 | `view_dashboard` | See the portfolio dashboard and model status | yes | yes | yes | yes |
 | `predict_single` | Score one customer by typing values into the form | yes | yes | yes | yes |
 | `view_analytics` | See churn analytics charts and model quality | yes | yes | yes | yes |
+| `manage_own_settings` | Change your own theme and password | yes | yes | yes | yes |
 | `view_customers` | Browse customers and open a customer's risk factors | - | yes | yes | yes |
 | `batch_predict` | Score a CSV file of customers and download the result | - | yes | yes | yes |
 | `manage_retention` | See alerts and log retention actions (nothing is sent to customers) | - | yes | yes | yes |
@@ -31,5 +32,5 @@ The system has four actors. What each may do is defined in one place, `app/roles
 
 ## How to change a role
 1. Edit `ROLES` (or `PERMISSIONS`) in `app/roles.py`.
-2. Update this table (same order, same words).
-3. Run `pytest`: `tests/test_roles.py` checks every route, the menu and this document against the table.
+2. Regenerate this table: `python scripts/gen_roles_doc.py`.
+3. Run `pytest`: `tests/test_roles.py` checks every page, the menu and this document against the table.
