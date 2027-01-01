@@ -125,6 +125,7 @@ def dashboard():
         "reasons": reasons,
         "last_run": dict(last) if last else None,
         "model_ready": mgr.model is not None,
+        "data_source": ingest.source_info(conn),
     })
 
 
@@ -470,6 +471,7 @@ def upload():
         return _err(str(exc))
     except Exception as exc:  # noqa: BLE001 - report any failure to the user
         return _err(f"Could not read the CSV: {exc}")
+    ingest.record_source(db.get_db(), f.filename)
     audit("ingest_data", detail=f"{f.filename}: {result['rows']} rows")
     return jsonify({"ok": True, "source": f.filename, **result})
 
@@ -481,8 +483,30 @@ def sample():
     if not path.exists():
         return _err(f"Sample file not found. Put '{path.name}' in the data/ folder or upload a CSV.", 404)
     result = ingest.ingest_dataframe(db.get_db(), pd.read_csv(path))
+    ingest.record_source(db.get_db(), path.name)
     audit("ingest_data", detail=f"{path.name}: {result['rows']} rows")
     return jsonify({"ok": True, "source": path.name, **result})
+
+
+@bp.get("/data/source")
+@require_perm("manage_data")
+def data_source():
+    conn = db.get_db()
+    return jsonify({**ingest.source_info(conn),
+                    "customers": conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0]})
+
+
+@bp.post("/data/reset")
+@require_perm("manage_data")
+def reset_data():
+    """Start over with empty data. The caller must send {"confirm": "RESET"} so it cannot happen by accident."""
+    if (request.get_json(silent=True) or {}).get("confirm") != "RESET":
+        return _err('Send {"confirm": "RESET"} to delete all customer data.')
+    if _manager().job["status"] == "running":
+        return _err("Wait for the training run to finish first.", 409)
+    removed = ingest.reset_customer_data(db.get_db())
+    audit("reset_data", detail=f"{removed['customers']} customers, {removed['alerts']} alerts removed")
+    return jsonify({"ok": True, **removed})
 
 
 @bp.get("/data/summary")

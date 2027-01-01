@@ -8,7 +8,8 @@
   <section class="step"><span class="n">1</span><div class="panel"><h2>Load customer data</h2>
     <p class="sub">Required columns: credit_score, country, products_number, credit_card, active_member, estimated_salary. Optional: gender, age, tenure, balance, customer_id, and churn (1 = left) for training.</p>
     <div class="row" style="margin-top:14px"><input type="file" id="csv-file" accept=".csv"><button class="btn" id="btn-upload" type="button">Upload CSV</button>
-      <button class="btn ghost" id="btn-sample" type="button">Load sample data</button></div></div></section>
+      <button class="btn ghost" id="btn-sample" type="button">Load sample data</button></div>
+    <p id="current-source" class="muted" style="margin-top:10px"></p></div></section>
   <section class="step"><span class="n">2</span><div class="panel"><h2>Generate features</h2>
     <p class="sub">Builds risk features (balance vs salary, activity, tenure, age bracket) and an 80/20 train/test split. Features needing a missing column are skipped.</p>
     <div class="row" style="margin-top:14px"><button class="btn" id="btn-features" type="button">Generate features</button></div>
@@ -27,5 +28,8 @@
   <div class="two"><section class="panel"><h2>Churn distribution</h2><div id="chart-pie" style="height:300px"></div></section>
   <section class="panel"><h2>Correlation matrix</h2><div id="chart-corr" style="height:360px"></div></section></div>
 </div>
+<section class="panel danger-zone"><h2>Start over</h2>
+  <p class="sub">Deletes every customer with their scores, alerts and retention actions, so you can load a different file. Users, the audit log and the trained model are kept.</p>
+  <div class="row" style="margin-top:14px"><button class="btn danger" id="btn-reset" type="button">Delete all customer data</button></div></section>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='js/pages.js') }}"></script>{% endblock %}

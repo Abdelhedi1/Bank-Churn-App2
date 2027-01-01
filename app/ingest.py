@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from . import ml
+from . import db, ml
 
 NUMERIC = ["credit_score", "age", "tenure", "balance", "products_number", "estimated_salary"]
 BINARY = ["credit_card", "active_member", "churn"]
@@ -73,3 +73,27 @@ def load_model_frame(conn, where: str = "1 = 1") -> tuple[pd.DataFrame, pd.Serie
     # Optional columns that are empty in the store are dropped so features adapt (reduced CSVs).
     keep = [c for c in df.columns if c in ml.REQUIRED_COLUMNS or c == "churn" or df[c].notna().any()]
     return df[keep], ids
+
+
+def record_source(conn, name: str) -> None:
+    """Remember which file the customers came from, so the screens can say where the numbers are from."""
+    db.set_setting(conn, "data_source", name)
+    db.set_setting(conn, "data_loaded_at", db.now())
+
+
+def source_info(conn) -> dict:
+    return {"name": db.get_setting(conn, "data_source") or None,
+            "loaded_at": db.get_setting(conn, "data_loaded_at") or None}
+
+
+def reset_customer_data(conn) -> dict:
+    """Delete every customer and everything that hangs off them. Users, audit log, settings and the
+    trained model are kept. Returns how many customers and alerts were removed."""
+    customers = conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0]
+    alerts = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+    for table in ("retention_actions", "alerts", "scores", "scoring_jobs", "customers"):
+        conn.execute(f"DELETE FROM {table}")  # noqa: S608 - fixed table names, no user input
+    db.set_setting(conn, "data_source", "")
+    db.set_setting(conn, "data_loaded_at", "")
+    conn.commit()
+    return {"customers": customers, "alerts": alerts}

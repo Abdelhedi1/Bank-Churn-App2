@@ -261,6 +261,11 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .matrix td.no { color: var(--faint); text-align: center; }
 .matrix th:not(:first-child) { text-align: center; }
 
+/* ---------- data source and danger zone ---------- */
+.data-source { color: var(--muted); margin: -4px 0 14px; font-size: 13px; }
+.danger-zone { border-color: var(--red-line); margin-top: 18px; }
+.btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+
 /* ---------- login ---------- */
 .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
 .login { width: min(400px, 100%); }

@@ -65,8 +65,12 @@ async function initDashboard() {
     $("#k-churn").textContent = pct(k.historical_churn_rate);
     $("#k-ret").textContent = pct(k.retention_rate);
     const nr = $("#not-ready");
-    nr.hidden = d.scored;
-    if (!d.scored) $("#not-ready-text").textContent = d.model_ready ? "No scoring run yet. Ask an administrator to run scoring." : "No trained model yet. An administrator trains one on the Data & Upload page.";
+    nr.hidden = d.scored && k.total > 0;
+    if (k.total === 0) $("#not-ready-text").textContent = "No customer data is loaded yet. An administrator loads it on the Data & Upload page.";
+    else if (!d.scored) $("#not-ready-text").textContent = d.model_ready ? "No scoring run yet. Ask an administrator to run scoring." : "No trained model yet. An administrator trains one on the Data & Upload page.";
+    const ds = $("#data-source"), src = d.data_source || {};
+    ds.hidden = k.total === 0;
+    ds.textContent = src.name ? `Data source: ${src.name} (loaded ${src.loaded_at} UTC)` : "Data source: not recorded (loaded before this was tracked)";
     const s = d.segment;
     $("#seg-sub").textContent = `${s.title}: customers (bars) and share who left (line)`;
     plot("chart-trend", [
@@ -232,7 +236,21 @@ async function renderData() {
 }
 
 function initData() {
-  const loaded = async (r) => { msg("#msg", `${r.source}: ${fmt(r.rows)} customers read (${fmt(r.new)} new).`, "ok"); await renderData(); refreshStatus(); };
+  async function showSource() {
+    const s = await api("/api/data/source");
+    $("#current-source").textContent = s.customers ? `Currently loaded: ${fmt(s.customers)} customers from ${s.name || "an unknown file"}${s.loaded_at ? ` (${s.loaded_at} UTC)` : ""}.` : "No customer data is loaded.";
+  }
+  const loaded = async (r) => { msg("#msg", `${r.source}: ${fmt(r.rows)} customers read (${fmt(r.new)} new).`, "ok"); await renderData(); await showSource(); refreshStatus(); };
+  $("#btn-reset").onclick = async () => {
+    const typed = window.prompt("This deletes ALL customers, scores, alerts and retention actions.\nUsers, the audit log and the trained model are kept.\n\nType RESET to continue.");
+    if (typed !== "RESET") return msg("#msg", "Nothing was deleted.", "info");
+    try {
+      const r = await post("/api/data/reset", { confirm: "RESET" });
+      $("#data-view").hidden = true; await showSource(); refreshStatus();
+      msg("#msg", `Deleted ${fmt(r.customers)} customers and ${fmt(r.alerts)} alerts. Load new data in step 1.`, "ok");
+    } catch (e) { msg("#msg", e.message, "err"); }
+  };
+  showSource().catch(() => {});
   $("#btn-upload").onclick = async () => {
     const f = $("#csv-file").files[0];
     if (!f) return msg("#msg", "Choose a CSV file first.", "err");
