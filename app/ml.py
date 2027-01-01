@@ -14,6 +14,7 @@ import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from imblearn.over_sampling import SMOTE
+from imblearn.pipeline import Pipeline as ImbPipeline
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
@@ -174,13 +175,28 @@ def evaluate_model(model, X_te, y_te) -> dict:
     }
 
 
+N_JOBS = -1  # worker processes for the grid search; tests set 1 so they can observe the folds
+
+
 def _fit_grid(estimator, grid, X, y, use_smote, seed):
-    if use_smote:
-        X, y = SMOTE(random_state=seed).fit_resample(X, y)
+    """5-fold grid search that picks the best settings by AUC.
+
+    With SMOTE, the oversampling happens INSIDE each training fold (imblearn pipeline). The validation
+    fold keeps the real class balance and never contains synthetic rows, so the cross-validation score
+    is honest. Oversampling first and splitting after would let copies of the same customer sit in both
+    the training and validation folds and inflate the score. The returned model is the plain classifier,
+    refitted on all the (oversampled) training data.
+    """
     cv = StratifiedKFold(5, shuffle=True, random_state=seed)
-    gs = GridSearchCV(estimator, grid, cv=cv, scoring="roc_auc", n_jobs=-1)
+    if not use_smote:
+        gs = GridSearchCV(estimator, grid, cv=cv, scoring="roc_auc", n_jobs=N_JOBS)
+        gs.fit(X, y)
+        return gs.best_estimator_, gs.best_params_
+    pipe = ImbPipeline([("smote", SMOTE(random_state=seed)), ("model", estimator)])
+    gs = GridSearchCV(pipe, {f"model__{k}": v for k, v in grid.items()}, cv=cv, scoring="roc_auc", n_jobs=N_JOBS)
     gs.fit(X, y)
-    return gs.best_estimator_, gs.best_params_
+    params = {k.removeprefix("model__"): v for k, v in gs.best_params_.items()}
+    return gs.best_estimator_.named_steps["model"], params
 
 
 def train_logistic_regression(X, y, use_smote=True, seed=42):
