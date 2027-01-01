@@ -102,6 +102,9 @@ CREATE TABLE IF NOT EXISTS settings (
 DEFAULT_SETTINGS = {
     # The SRS does not define the alert threshold (open question in the Lab 5 design).
     "alert_threshold": "60",
+    # Where the customers on screen came from (set when a CSV is loaded, cleared on reset).
+    "data_source": "",
+    "data_loaded_at": "",
 }
 
 
