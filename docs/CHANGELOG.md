@@ -14,6 +14,7 @@ All notable changes. Newest at the top. Based on [Keep a Changelog](https://keep
 - Light and dark theme: all colours are CSS variables, a top-bar button switches theme, the choice is remembered in the browser and charts restyle live (`static/js/theme.js`).
 - Settings page (menu entry and user menu): profile, light/dark/system theme choice, change own password (current password required, audited) and the role/permission table. New permission `manage_own_settings`; `scripts/gen_roles_doc.py` regenerates `docs/roles-and-permissions.md`.
 - Data source tracking and reset: the file the customers came from is recorded and shown on the dashboard and the Data page, the dashboard has a clear empty state, and an administrator can delete all customer data (typed confirmation, audited) to start over with a different file.
+- Fixed: SMOTE now runs inside each cross-validation training fold (imblearn pipeline) instead of before the split, so the cross-validation AUC no longer contains synthetic copies in the validation folds. `tests/test_cv_leakage.py` proves SMOTE never sees a validation fold.
 
 ### Added (data)
 - `data/Bank Customer Churn Prediction.csv`: 8,000-customer stratified sample (seed 42) of the public Churn_Modelling dataset; surnames and row numbers removed, columns renamed to the app's schema. The Data page's "Load sample data" button uses it.
