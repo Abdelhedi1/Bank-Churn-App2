@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import threading
 from datetime import UTC, datetime
 
 import pandas as pd
@@ -43,6 +44,26 @@ BOUNDS = {  # sanity limits for the quick-predict form
 
 def _manager():
     return current_app.extensions["models"]
+
+
+def _rescore_in_background(trigger: str) -> str:
+    """Score every active customer again with the active model, without making the user wait.
+
+    Returns "started", or "no_model" when nothing has been trained yet (then there is nothing to score with).
+    """
+    mgr = _manager()
+    if mgr.model is None:
+        return "no_model"
+    app = current_app._get_current_object()
+
+    def work():
+        try:
+            scoring.run_batch(app.config["DB_PATH"], mgr, trigger=trigger)
+        except Exception as exc:  # noqa: BLE001 - a failed run is recorded in the jobs table; log it too
+            app.logger.warning("Scoring after %s failed: %s", trigger, exc)
+
+    threading.Thread(target=work, daemon=True).start()
+    return "started"
 
 
 def _err(message: str, code: int = 400):
@@ -473,7 +494,7 @@ def upload():
         return _err(f"Could not read the CSV: {exc}")
     ingest.record_source(db.get_db(), f.filename)
     audit("ingest_data", detail=f"{f.filename}: {result['rows']} rows")
-    return jsonify({"ok": True, "source": f.filename, **result})
+    return jsonify({"ok": True, "source": f.filename, **result, "scoring": _rescore_in_background("after_upload")})
 
 
 @bp.post("/data/sample")
@@ -485,7 +506,7 @@ def sample():
     result = ingest.ingest_dataframe(db.get_db(), pd.read_csv(path))
     ingest.record_source(db.get_db(), path.name)
     audit("ingest_data", detail=f"{path.name}: {result['rows']} rows")
-    return jsonify({"ok": True, "source": path.name, **result})
+    return jsonify({"ok": True, "source": path.name, **result, "scoring": _rescore_in_background("after_upload")})
 
 
 @bp.get("/data/source")
