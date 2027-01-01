@@ -240,7 +240,7 @@ function initData() {
     const s = await api("/api/data/source");
     $("#current-source").textContent = s.customers ? `Currently loaded: ${fmt(s.customers)} customers from ${s.name || "an unknown file"}${s.loaded_at ? ` (${s.loaded_at} UTC)` : ""}.` : "No customer data is loaded.";
   }
-  const loaded = async (r) => { msg("#msg", `${r.source}: ${fmt(r.rows)} customers read (${fmt(r.new)} new).`, "ok"); await renderData(); await showSource(); refreshStatus(); };
+  const loaded = async (r) => { msg("#msg", `${r.source}: ${fmt(r.rows)} customers read (${fmt(r.new)} new).${r.scoring === "started" ? " Scoring them with the active model now; the dashboard updates in a moment." : ""}`, "ok"); await renderData(); await showSource(); refreshStatus(); };
   $("#btn-reset").onclick = async () => {
     const typed = window.prompt("This deletes ALL customers, scores, alerts and retention actions.\nUsers, the audit log and the trained model are kept.\n\nType RESET to continue.");
     if (typed !== "RESET") return msg("#msg", "Nothing was deleted.", "info");
